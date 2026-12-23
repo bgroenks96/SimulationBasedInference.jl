@@ -82,6 +82,16 @@ Retrieves the prior from the given `SimulatorInferenceProblem`.
 """
 getprior(prob::SimulatorInferenceProblem) = prob.prior
 
+"""
+    observed_data_vector(likelihoods)
+    observed_data_vector(prob::SimulatorInferenceProblem)
+
+Concatenates the `data` of the given likelihoods (or of all likelihoods associated with
+the given inference problem) into a single observation vector.
+"""
+observed_data_vector(likelihoods) = reduce(vcat, map(l -> vec(l.data), likelihoods))
+observed_data_vector(prob::SimulatorInferenceProblem) = observed_data_vector(values(prob.likelihoods))
+
 SciMLBase.isinplace(prob::SimulatorInferenceProblem) = false
 
 function SciMLBase.remaker_of(prob::SimulatorInferenceProblem)

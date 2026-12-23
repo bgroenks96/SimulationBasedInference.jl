@@ -39,6 +39,7 @@ Distributed = "8ba89e20-285c-5b6f-9357-94700520ee1b"
 DynamicHMC = "bbc10e6e-7c05-544b-b16e-64fede858acb"
 Gen = "ea4f424c-a589-11e8-07c0-fd5c91b9da4a"
 JLD2 = "033835bb-8acc-5ee8-8aae-3f567f8a3819"
+NeuralEstimators = "38f6df31-6b4a-4144-b2af-7ace2da57606"
 Turing = "fce5fe82-541a-59a6-adf8-730c64b5f9a0"
 
 [extensions]
@@ -48,6 +49,7 @@ SimulationBasedInferenceDynamicHMCExt = ["DynamicHMC"]
 SimulationBasedInferenceEmceeExt = ["AffineInvariantMCMC"]
 SimulationBasedInferenceGenExt = ["Gen"]
 SimulationBasedInferenceJLD2Ext = ["JLD2"]
+SimulationBasedInferenceNeuralEstimatorsExt = ["NeuralEstimators"]
 SimulationBasedInferenceTuringExt = ["Turing"]
 
 [compat]
@@ -67,6 +69,7 @@ JLD2 = "0.4, 0.5, 0.6"
 LogDensityProblems = "2"
 LogDensityProblemsAD = "1"
 MCMCChains = "6, 7"
+NeuralEstimators = "0.5"
 Optim = "1, 2"
 OrderedCollections = "1, 2"
 PosteriorStats = "0.2 - 0.4"

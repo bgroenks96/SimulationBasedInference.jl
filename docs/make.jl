@@ -71,6 +71,7 @@ makedocs(
               "Inference algorithms" => [
                      "Particle sampling" => "inference/particle.md",
                      "MCMC" => "inference/mcmc.md",
+                     "Neural (amortized) inference" => "inference/neural_estimation.md",
                      "PySBI" => "inference/pysbi.md",
               ],
               "Utilities" => "utils.md",
