@@ -1,7 +1,7 @@
-module SimulationBasedInferenceFluxExt
+module EmulationBasedInferenceFluxExt
 
-using SimulationBasedInference
-using SimulationBasedInference.Emulators
+using EmulationBasedInference
+using EmulationBasedInference: fit!, predict
 
 using Flux
 
@@ -11,7 +11,7 @@ mutable struct FluxModel{modelType,lossType,optType}
     opt::optType
 end
 
-function Emulators.Emulator(
+function EmulationBasedInference.Emulator(
     data::EmulatorData,
     model::Flux.Chain;
     optimizer=Flux.AMSGrad(),
@@ -23,7 +23,7 @@ function Emulators.Emulator(
     return Emulator(data_converted, FluxModel(model, loss, optimizer); kwargs...)
 end
 
-function Emulators.fit!(m::FluxModel, X, Y, inputs...; epochs=10, verbose=false, kwargs...)
+function fit!(m::FluxModel, X, Y, inputs...; epochs=10, verbose=false, kwargs...)
     # set up optimizer
     state = Flux.setup(m.opt, m.model)
     # construct data pairs
@@ -47,7 +47,7 @@ function Emulators.fit!(m::FluxModel, X, Y, inputs...; epochs=10, verbose=false,
     return m
 end
 
-function Emulators.predict(m::FluxModel, X, inputs...)
+function predict(m::FluxModel, X, inputs...)
     return m.model(tuple(X, inputs...))
 end
 

@@ -264,8 +264,11 @@ SimulationBasedInference.jl/
 │   ├── SimulationBasedInferenceTuringExt/
 │   ├── SimulationBasedInferenceDynamicHMCExt/
 │   ├── SimulationBasedInferenceDiffEqBaseExt/
-│   ├── SimulationBasedInferenceEmceeExt/
-│   └── SimulationBasedInferenceFluxExt/
+│   └── SimulationBasedInferenceEmceeExt/
+├── EmulationBasedInference/          # Companion subpackage for emulator-based inference
+│   ├── src/                          # `Emulator`, `EmulatorData`, GP regressors, transforms
+│   └── ext/
+│       └── EmulationBasedInferenceFluxExt/   # Flux-backed neural emulators
 ├── examples/                         # Example workflows
 │   ├── linearode/                    # Linear ODE parameter estimation
 │   ├── lotka_volterra/               # Predator-prey model inference
@@ -304,7 +307,10 @@ end
 - `SimulationBasedInferenceDynamicHMCExt` - DynamicHMC support
 - `SimulationBasedInferenceDiffEqBaseExt` - DiffEq problem extensions
 - `SimulationBasedInferenceEmceeExt` - AffineInvariantMCMC (emcee) support
-- `SimulationBasedInferenceFluxExt` - Neural network surrogates
+
+Neural *emulators* (surrogate forward models) are not part of this package. Flux-backed
+`Emulator` support lives in the companion `EmulationBasedInference` subpackage, as its
+`EmulationBasedInferenceFluxExt` extension.
 
 ### Re-export Pattern
 
@@ -751,8 +757,11 @@ result = optimize(ζ -> -logprob(prior_dist, unconstrained_forward_map(prior_dis
 | `SimulationBasedInferenceDynamicHMCExt` | DynamicHMC 3.x | Dynamic HMC sampling |
 | `SimulationBasedInferenceEmceeExt` | AffineInvariantMCMC | emcee affine-invariant sampler |
 | `SimulationBasedInferenceDiffEqBaseExt` | DiffEqBase 6.x | Differential equation problem extensions |
-| `SimulationBasedInferenceFluxExt` | Flux | Neural network surrogates |
 | PySBI (via PythonCall) | pyABC, pyPESTO | Python SBI tools integration |
+
+Neural emulators (surrogate forward models) are not provided by this package. Flux-backed
+`Emulator` support moved to the companion `EmulationBasedInference` package, as its
+`EmulationBasedInferenceFluxExt` extension (weak dependency on `Flux`).
 
 ### Extension Loading Pattern
 
