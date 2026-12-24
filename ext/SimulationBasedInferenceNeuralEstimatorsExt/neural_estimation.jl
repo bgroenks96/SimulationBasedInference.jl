@@ -151,7 +151,7 @@ end
         prob::SimulatorInferenceProblem,
         alg::NeuralEstimation;
         num_simulations=10_000,
-        num_validation=num_simulations ÷ 5,
+        num_validation=max(1, num_simulations ÷ 5),
         num_posterior_samples=1000,
         ensalg=EnsembleSerial(),
         storage=SimulationDataSet(),
@@ -164,13 +164,15 @@ Initialize the [`NeuralEstimation`](@ref) algorithm for the given inference prob
 
 Keyword arguments:
 - `num_simulations`: number of (θ, Z) pairs used for training.
-- `num_validation`: number of held-out pairs used for early stopping.
+- `num_validation`: number of held-out pairs used for early stopping (defaults to
+  `max(1, num_simulations ÷ 5)`).
 - `num_posterior_samples`: number of posterior draws produced for a `PosteriorEstimator`.
 - `ensalg`: execution algorithm for the batch forward solve (`EnsembleSerial()`, `EnsembleThreads()`, ...).
 - `storage`: `SimulationDataSet` in which all simulations are stored.
 - `data_transform`: applied to the `d_z × K` prediction matrix before it reaches the estimator.
   Use it to reshape into the layout expected by a summary network (e.g. a `Vector` of
-  `d_z × m` matrices for a `DeepSet`).
+  `d_z × m` matrices for a `DeepSet`). It is also applied to the observed data, passed as a
+  `d_z × 1` matrix, so it must accept that shape too.
 - `rng`: random number generator for prior sampling and observation noise.
 - `solve_kwargs`: forwarded to the batch forward solve.
 """
