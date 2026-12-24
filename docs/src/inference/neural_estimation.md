@@ -84,8 +84,9 @@ Any `NeuralEstimators` estimator that maps observations to parameters is support
 | `PosteriorEstimator` | `MCMCChains.Chains` | Learns a full (flow-based) posterior approximation and draws samples from it. |
 
 Ratio estimators (`RatioEstimator`, `TelescopingRatioEstimator`) are not yet supported and
-raise an informative error. `LuxEstimator` and `Ensemble` wrappers are supported by
-unwrapping to the underlying estimator.
+raise an informative error. `LuxEstimator` and `Ensemble` wrappers are supported: the result
+shape follows the underlying estimator, while inference runs through the wrapper itself (so
+`Ensemble` members are aggregated and `LuxEstimator` parameters are used).
 
 ## Parameters, summaries, and the data transform
 

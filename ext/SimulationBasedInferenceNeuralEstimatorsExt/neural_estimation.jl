@@ -71,6 +71,20 @@ function _check_estimator(est)
 end
 
 """
+    _estimator_kind(est)
+
+Reduce a possibly wrapped estimator to the underlying estimator used for *result* dispatch.
+`LuxEstimator` (added automatically by `NeuralEstimators.train` for Lux networks) and
+`Ensemble` are transparent wrappers, so the result shape is decided by the member
+estimator. The NeuralEstimators inference calls are made on the original wrapper, which
+forwards them (`Ensemble` aggregates `estimate` across members; `sampleposterior` is not
+defined for `Ensemble`, so `_posterior_draws` pools the member draws instead).
+"""
+_estimator_kind(est::NeuralEstimators.LuxEstimator) = _estimator_kind(est.estimator)
+_estimator_kind(est::NeuralEstimators.Ensemble) = _estimator_kind(first(est.estimators))
+_estimator_kind(est) = est
+
+"""
     _model_params(prob, Θ)
 
 Map a `d × K` matrix of *unconstrained* joint parameters to the `d_model × K` matrix of
@@ -243,40 +257,58 @@ Map a single unconstrained vector to a constrained `ComponentVector` via the inv
 _constrained(prob, ζ) = ComponentVector(Bijectors.inverse(Bijectors.bijector(prob.prior))(ζ), getaxes(prob.u0))
 
 function _make_result(est, prob, z_obs; num_posterior_samples)
+    # Dispatch on the underlying estimator kind, but run the NeuralEstimators calls on the
+    # original (possibly wrapped) estimator so that LuxEstimator parameters/states and
+    # Ensemble aggregation are honored rather than silently dropped.
+    return _result_for(_estimator_kind(est), est, prob, z_obs; num_posterior_samples)
+end
+
+function _result_for(::Any, est, prob, z_obs; num_posterior_samples)
     throw(ArgumentError("Unsupported estimator of type $(typeof(est)) for NeuralEstimation."))
 end
 
-function _make_result(est::NeuralEstimators.PosteriorEstimator, prob, z_obs; num_posterior_samples)
-    ζ = NeuralEstimators.sampleposterior(est, z_obs; N=num_posterior_samples)  # d × N × 1
-    ζ = dropdims(ζ; dims=3)                                      # d × N
+"""
+    _posterior_draws(est, z_obs; N)
+
+Return a `d × N` matrix of *unconstrained* posterior draws for the observation `z_obs`.
+`NeuralEstimators.sampleposterior` is forwarded by `LuxEstimator` but is not defined for
+`Ensemble`, so for an ensemble the draws of the individual members are pooled.
+"""
+function _posterior_draws(est, z_obs; N)
+    ζ = NeuralEstimators.sampleposterior(est, z_obs; N=N)  # d × N × 1
+    return dropdims(ζ; dims=3)                             # d × N
+end
+
+function _posterior_draws(est::NeuralEstimators.Ensemble, z_obs; N)
+    n_each = ceil(Int, N / length(est))
+    draws = map(est.estimators) do member
+        dropdims(NeuralEstimators.sampleposterior(member, z_obs; N=n_each); dims=3)
+    end
+    ζ = reduce(hcat, draws)
+    return ζ[:, 1:N]
+end
+
+function _result_for(::NeuralEstimators.PosteriorEstimator, est, prob, z_obs; num_posterior_samples)
+    ζ = _posterior_draws(est, z_obs; N=num_posterior_samples)                # d × N
     θ = reduce(hcat, map(col -> Array(_constrained(prob, col)), eachcol(ζ)))  # d × N
     chain = Chains(reshape(permutedims(θ), size(θ, 2), size(θ, 1), 1), Symbol.(labels(prob.u0)))
     return chain
 end
 
-function _make_result(est::NeuralEstimators.PointEstimator, prob, z_obs; num_posterior_samples)
+function _result_for(::NeuralEstimators.PointEstimator, est, prob, z_obs; num_posterior_samples)
     ζ = vec(NeuralEstimators.estimate(est, z_obs))  # d
     θ = Array(_constrained(prob, ζ))
     return NeuralPointEstimate(reshape(θ, :, 1), [NaN], getaxes(prob.u0))
 end
 
-function _make_result(est::Union{NeuralEstimators.IntervalEstimator,NeuralEstimators.QuantileEstimator}, prob, z_obs; num_posterior_samples)
+function _result_for(kind::Union{NeuralEstimators.IntervalEstimator,NeuralEstimators.QuantileEstimator}, est, prob, z_obs; num_posterior_samples)
     ζ = NeuralEstimators.estimate(est, z_obs)  # (T·d) × 1, blocks of d per probability level
     ζ = vec(ζ)
     d = length(prob.u0)
     T = div(length(ζ), d)
     Θ = reduce(hcat, map(t -> Array(_constrained(prob, ζ[(t - 1) * d + 1:t * d])), 1:T))  # d × T
-    probs = collect(Float64, est.probs)
+    probs = collect(Float64, kind.probs)
     return NeuralPointEstimate(Θ, probs, getaxes(prob.u0))
-end
-
-# LuxEstimator / Ensemble: unwrap and dispatch on the member estimator.
-function _make_result(est::NeuralEstimators.LuxEstimator, prob, z_obs; num_posterior_samples)
-    _make_result(est.estimator, prob, z_obs; num_posterior_samples)
-end
-
-function _make_result(est::NeuralEstimators.Ensemble, prob, z_obs; num_posterior_samples)
-    _make_result(first(est.estimators), prob, z_obs; num_posterior_samples)
 end
 
 # ---- accessors ----
