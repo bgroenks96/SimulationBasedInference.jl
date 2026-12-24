@@ -135,8 +135,11 @@ function simulate!(solver::NeuralEstimationSolver, K::Integer; iter=1, split=:tr
     zs = map(1:K) do i
         θ = ComponentVector(f⁻¹(Θ[:, i]), ax)
         reduce(vcat, map(prob.likelihoods) do lik
-            ϕ = getproperty(θ, nameof(lik))
-            vec(sample_prediction(rng, enssol[i].simdata, lik, ϕ))
+            # likelihoods without an auxiliary-parameter prior have no entry in θ
+            ϕ = hasproperty(θ, nameof(lik)) ? getproperty(θ, nameof(lik)) : nothing
+            y_pred = isnothing(ϕ) ? sample_prediction(rng, enssol[i].simdata, lik) :
+                sample_prediction(rng, enssol[i].simdata, lik, ϕ)
+            vec(y_pred)
         end)
     end
     # 6. assemble and transform

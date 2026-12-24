@@ -217,3 +217,23 @@ end
     @test size(chain, 2) == d
     @test all(chain[:, "y.σ", 1] .> 0)
 end
+
+@testset "NeuralEstimation: likelihood without a prior" begin
+    # An `ImplicitLikelihood` has no auxiliary-parameter prior, so the joint prior has no
+    # entry for it; `simulate!` must call `sample_prediction` without the noise scale.
+    rng = MersenneTwister(1234)
+    prob = evensen_scalar_nonlinear(; n_obs=20, rng)
+    # rebuild the problem with an implicit (noise-free) likelihood on the same observable
+    lik = ImplicitLikelihood(prob.forward_prob.observables.y, prob.likelihoods.y.data)
+    prob = SimulatorInferenceProblem(prob.forward_prob, nothing, prob.prior.model, lik)
+    d = length(prob.u0)
+    @test d == 2  # only the model parameters (x, b); no σ
+    d_z = length(vec(prob.likelihoods.y.data))
+    est = PointEstimator(d, _summary_network(d_z, 8); num_summaries=8)
+    alg = NeuralEstimation(est; NE_TRAIN...)
+    solver = init(prob, alg; num_simulations=200, num_validation=50, rng=MersenneTwister(0))
+    sol = solve!(solver)
+    @test sol.result isa NeuralPointEstimate
+    @test size(sol.result.estimates, 1) == d
+    @test all(isfinite, sol.result.estimates)
+end
