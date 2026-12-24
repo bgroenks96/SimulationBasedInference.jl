@@ -79,7 +79,8 @@ export SimulatorForwardSolution
 include("forward_solve.jl")
 
 export SimulatorInferenceProblem, SimulatorInferenceSolution
-export observed_data_vector
+# `observed_data_vector` is an internal helper (used by the ensemble solver and the
+# NeuralEstimators extension); it is intentionally not exported.
 include("inference_problem.jl")
 
 # LogDensityProblems interface
