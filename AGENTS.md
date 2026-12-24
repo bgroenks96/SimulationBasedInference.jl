@@ -103,7 +103,7 @@ using Pkg; Pkg.test("SimulationBasedInference")
 | `SimulatorForwardProblem{simType,paramType,seedType,obsTypes,names}` | `forward_problem.jl` | simulator, parameters, observables, rng_seed | Forward simulation problem |
 | `SimulatorInferenceProblem{modelPriorType,uType,fwdProbType,fwdSolverType,priorType}` | `inference_problem.jl` | u0, forward_prob, prior, likelihoods | Full Bayesian inference problem |
 | `EnsembleSolver{algType,probType,ensalgType,stateType,argTypes,kwargTypes}` | `ensembles/ensemble_solver.jl` | sol, alg, ensalg, state, loglik | Generic ensemble solver |
-| `NeuralEstimation{estType,kwargType}` | `neural/neural_estimation.jl` | estimator, train_kwargs, trained, solver | Wrap a NeuralEstimators.jl estimator as an algorithm |
+| `NeuralEstimation{estType,kwargType}` | `neural/neural_estimation.jl` | estimator, train_kwargs, state | Wrap a NeuralEstimators.jl estimator as an algorithm |
 | `NeuralPointEstimate{T,axesType}` | `neural/neural_estimation.jl` | estimates, probs, ax | Result of a point/interval/quantile estimator |
 
 ### Core Functions (Interface Methods)

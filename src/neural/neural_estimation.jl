@@ -30,15 +30,22 @@ struct NeuralEstimation{estType,kwargType} <: SimulatorInferenceAlgorithm
     "Keyword arguments forwarded to `NeuralEstimators.train`"
     train_kwargs::kwargType
 
-    "Mutable cell holding the trained estimator after `step!` (initially `nothing`)"
-    trained::Base.RefValue{Any}
+    """
+    Mutable cell holding the `NeuralEstimationSolver` created by `init`, which in turn
+    holds the trained estimator once `step!` has run (initially `nothing`).
 
-    "Mutable cell holding the `NeuralEstimationSolver` created by `init` (initially `nothing`)"
-    solver::Base.RefValue{Any}
+    This is the single piece of mutable state on the otherwise immutable algorithm
+    object, and it is what lets `neural_estimator(sol)` and `assess(sol)` recover the
+    trained estimator from the solution. Because it is stored on the algorithm, reusing
+    the *same* `NeuralEstimation` instance across two `init` calls overwrites the first
+    solver; construct a fresh `NeuralEstimation` per problem if you need both solutions
+    to stay live.
+    """
+    state::Base.RefValue{Any}
 end
 
 function NeuralEstimation(estimator, train_kwargs)
-    return NeuralEstimation(estimator, train_kwargs, Ref{Any}(nothing), Ref{Any}(nothing))
+    return NeuralEstimation(estimator, train_kwargs, Ref{Any}(nothing))
 end
 
 NeuralEstimation(estimator; kwargs...) = NeuralEstimation(estimator, (; kwargs...))

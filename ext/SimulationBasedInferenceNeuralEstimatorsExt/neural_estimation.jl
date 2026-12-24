@@ -187,8 +187,8 @@ function CommonSolve.init(
         nothing,
         (; solve_kwargs...),
     )
-    # make the solver reachable from the solution (for `assess`)
-    alg.solver[] = solver
+    # make the solver reachable from the solution (for `neural_estimator`/`assess`)
+    alg.state[] = solver
     return solver
 end
 
@@ -211,8 +211,7 @@ function CommonSolve.step!(solver::NeuralEstimationSolver)
             solver.Z_val;
             alg.train_kwargs...,
         )
-        # store the trained estimator on the solution's algorithm (in its mutable cell)
-        solver.sol.alg.trained[] = solver.estimator
+        # the trained estimator is reachable through the solver stored in `alg.state[]`
         solver.trained = true
     end
     return solver
@@ -288,9 +287,9 @@ end
 Return the trained `NeuralEstimators` estimator stored on the solution.
 """
 function neural_estimator(sol::SimulatorInferenceSolution{<:NeuralEstimation})
-    est = sol.alg.trained[]
-    isnothing(est) && error("The estimator has not been trained yet.")
-    return est
+    solver = sol.alg.state[]
+    (isnothing(solver) || !solver.trained) && error("The estimator has not been trained yet.")
+    return solver.estimator
 end
 
 """
@@ -322,7 +321,7 @@ function assess(
     K::Integer=1000,
     kwargs...,
 )
-    solver = sol.alg.solver[]
+    solver = sol.alg.state[]
     solver === nothing && error("No solver is associated with this solution; call `init`/`solve!` first.")
     solver.trained || error("The estimator must be trained before calling `assess`.")
     prob = sol.prob
