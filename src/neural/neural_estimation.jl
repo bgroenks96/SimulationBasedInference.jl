@@ -78,7 +78,7 @@ Base.size(r::NeuralPointEstimate) = size(r.estimates)
 Base.length(r::NeuralPointEstimate) = size(r.estimates, 2)
 
 function Base.show(io::IO, ::MIME"text/plain", r::NeuralPointEstimate)
-    T, d = size(r)
+    d, T = size(r)
     println(io, "NeuralPointEstimate: $d parameters × $T probability level(s)")
     println(io, "    probs: $(r.probs)")
     print(io, "    estimates:")
