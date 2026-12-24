@@ -228,6 +228,12 @@ function CommonSolve.step!(solver::NeuralEstimationSolver)
             solver.Z_val;
             alg.train_kwargs...,
         )
+        # the cached training/validation sets are no longer needed once training is done
+        # (assess regenerates its own held-out set), so release them to free memory
+        solver.Θ_train = nothing
+        solver.Z_train = nothing
+        solver.Θ_val = nothing
+        solver.Z_val = nothing
         # the trained estimator is reachable through the solver stored in `alg.state[]`
         solver.trained = true
     end
