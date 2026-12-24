@@ -93,7 +93,7 @@ Draw `K` parameter samples from the joint prior, solve the forward problem in a 
 `Θ` is a `d × K` `Float32` matrix of unconstrained parameters and `Z` is the
 `data_transform`-applied matrix of noisy observable predictions.
 """
-function simulate!(solver::NeuralEstimationSolver, K::Integer; iter=1)
+function simulate!(solver::NeuralEstimationSolver, K::Integer; iter=1, split=:train)
     sol = solver.sol
     prob = sol.prob
     rng = solver.rng
@@ -103,7 +103,7 @@ function simulate!(solver::NeuralEstimationSolver, K::Integer; iter=1)
     b = Bijectors.bijector(prob.prior)
     Θ = reduce(hcat, map(b, samples))
     # 2. allocate a storage record per sample
-    simdata = map(Θ -> allocate!(storage, Θ; iter), eachcol(Θ))
+    simdata = map(Θ -> allocate!(storage, Θ; iter, split), eachcol(Θ))
     # 3. map unconstrained parameters to forward-model parameters
     p_model = _model_params(prob, Θ)
     # 4. batch forward solve
@@ -200,8 +200,8 @@ estimator with `NeuralEstimators.train`. Returns the solver.
 """
 function CommonSolve.step!(solver::NeuralEstimationSolver)
     if !solver.trained
-        solver.Θ_train, solver.Z_train = simulate!(solver, solver.num_simulations; iter=1)
-        solver.Θ_val, solver.Z_val = simulate!(solver, solver.num_validation; iter=2)
+        solver.Θ_train, solver.Z_train = simulate!(solver, solver.num_simulations; iter=1, split=:train)
+        solver.Θ_val, solver.Z_val = simulate!(solver, solver.num_validation; iter=1, split=:validation)
         alg = solver.sol.alg
         solver.estimator = NeuralEstimators.train(
             alg.estimator,
@@ -314,7 +314,7 @@ parameter space (the space in which the estimator was trained).
 
 The held-out set is generated with the same simulation machinery, storage, and
 `data_transform` used for training, so the simulations are appended to `sol.storage`
-(tagged with `iter=:test`).
+(tagged with `iter=2, split=:test`).
 """
 function assess(
     sol::SimulatorInferenceSolution{<:NeuralEstimation};
@@ -325,6 +325,6 @@ function assess(
     solver === nothing && error("No solver is associated with this solution; call `init`/`solve!` first.")
     solver.trained || error("The estimator must be trained before calling `assess`.")
     prob = sol.prob
-    Θ, Z = simulate!(solver, K; iter=:test)
+    Θ, Z = simulate!(solver, K; iter=2, split=:test)
     return NeuralEstimators.assess(neural_estimator(sol), Θ, Z; parameter_names=String.(labels(prob.u0)), kwargs...)
 end
