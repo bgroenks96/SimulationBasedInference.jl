@@ -46,11 +46,12 @@ using SimulationBasedInference, NeuralEstimators, Flux
 d = length(inference_prob.u0)
 d_z = length(vec(inference_prob.likelihoods.y.data))
 
-# A summary network mapping each observation vector to a fixed-size embedding.
+# A summary network mapping each observation vector to an 8-dimensional embedding.
 summary_network = Chain(Dense(d_z => 32, relu), Dense(32 => 8))
 
-# A point estimator of the posterior mean (num_summaries=1).
-est = PointEstimator(d, summary_network; num_summaries=1)
+# A point estimator of the posterior mean. `num_summaries` is the width of the summary
+# network's output (8 here), not a choice of statistic.
+est = PointEstimator(d, summary_network; num_summaries=8)
 
 # Train on 10_000 simulated (θ, Z) pairs and infer the estimate for the observed data.
 sol = solve(inference_prob, NeuralEstimation(est; epochs=100); num_simulations=10_000)
@@ -65,7 +66,7 @@ The `result` field of the solution depends on the kind of estimator:
   interval/quantile estimators). Indexing returns a `ComponentVector`, so named access works:
 
 ```julia
-est = IntervalEstimator(d, summary_network; num_summaries=1, probs=[0.05, 0.95])
+est = IntervalEstimator(d, summary_network; num_summaries=8, probs=[0.05, 0.95])
 sol = solve(inference_prob, NeuralEstimation(est; epochs=100); num_simulations=10_000)
 θ_lower = sol.result[1]   # ComponentVector, e.g. θ_lower.model.α, θ_lower.y.σ
 θ_upper = sol.result[2]
@@ -77,7 +78,7 @@ Any `NeuralEstimators` estimator that maps observations to parameters is support
 
 | Estimator | `result` type | Description |
 | --- | --- | --- |
-| `PointEstimator` | `NeuralPointEstimate` | Learns a summary statistic of the posterior (e.g. the mean via `num_summaries=1`). |
+| `PointEstimator` | `NeuralPointEstimate` | Learns a summary statistic of the posterior (e.g. the mean). |
 | `IntervalEstimator` | `NeuralPointEstimate` | Learns credible intervals at the requested probability levels. |
 | `QuantileEstimator` | `NeuralPointEstimate` | Learns posterior quantiles at the requested probability levels. |
 | `PosteriorEstimator` | `MCMCChains.Chains` | Learns a full (flow-based) posterior approximation and draws samples from it. |
