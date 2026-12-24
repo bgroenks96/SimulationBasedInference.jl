@@ -121,7 +121,7 @@ end
     alg = NeuralEstimation(est; NE_TRAIN...)
     solver = init(prob, alg; num_simulations=200, num_validation=50, rng=MersenneTwister(0))
     sol = solve!(solver)
-    assessment = SimulationBasedInference.assess(sol; K=50, use_gpu=false)
+    assessment = SimulationBasedInference.assess(sol; num_simulations=50, use_gpu=false)
     @test assessment isa Assessment
     @test all(isfinite, rmse(assessment).rmse)
 end

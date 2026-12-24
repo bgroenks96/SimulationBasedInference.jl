@@ -122,7 +122,7 @@ simulated pairs (reusing the same simulation machinery and `data_transform`) and
 
 ```julia
 using NeuralEstimators
-assessment = SBI.assess(sol; K=1000)
+assessment = SBI.assess(sol; num_simulations=1000)
 plot(assessment)
 ```
 

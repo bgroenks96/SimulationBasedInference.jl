@@ -494,7 +494,7 @@ chain = sol.result
 
 # Reuse / assess the trained estimator
 est_trained = neural_estimator(sol)
-assessment = SimulationBasedInference.assess(sol; K=1000)  # not exported; qualify it
+assessment = SimulationBasedInference.assess(sol; num_simulations=1000)  # not exported; qualify it
 ```
 
 ### Common Code Patterns

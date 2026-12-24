@@ -349,25 +349,25 @@ function SimulationBasedInference.get_observables(sol::SimulatorInferenceSolutio
 end
 
 """
-    SBI.assess(sol::SimulatorInferenceSolution{<:NeuralEstimation}; K=1000, kwargs...)
+    SBI.assess(sol::SimulatorInferenceSolution{<:NeuralEstimation}; num_simulations, kwargs...)
 
-Generate a held-out set of `K` simulated (θ, Z) pairs and assess the trained estimator
-with `NeuralEstimators.assess`. Returns a `NeuralEstimators.Assessment` in *unconstrained*
-parameter space (the space in which the estimator was trained).
+Generate a held-out set of `num_simulations` simulated (θ, Z) pairs and assess the trained
+estimator with `NeuralEstimators.assess`. Returns a `NeuralEstimators.Assessment` in
+*unconstrained* parameter space (the space in which the estimator was trained).
 
-The held-out set is generated with the same simulation machinery, storage, and
-`data_transform` used for training, so the simulations are appended to `sol.storage`
-(tagged with `iter=2, split=:test`).
+The number of held-out simulations must be given explicitly. The set is generated with the
+same simulation machinery, storage, and `data_transform` used for training, so the
+simulations are appended to `sol.storage` (tagged with `iter=2, split=:test`).
 """
 function assess(
     sol::SimulatorInferenceSolution{<:NeuralEstimation};
-    K::Integer=1000,
+    num_simulations::Integer,
     kwargs...,
 )
     solver = sol.alg.state[]
     solver === nothing && error("No solver is associated with this solution; call `init`/`solve!` first.")
     solver.trained || error("The estimator must be trained before calling `assess`.")
     prob = sol.prob
-    Θ, Z = simulate!(solver, K; iter=2, split=:test)
+    Θ, Z = simulate!(solver, num_simulations; iter=2, split=:test)
     return NeuralEstimators.assess(neural_estimator(sol), Θ, Z; parameter_names=String.(labels(prob.u0)), kwargs...)
 end
