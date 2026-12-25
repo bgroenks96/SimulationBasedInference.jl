@@ -141,7 +141,7 @@ function init(
     end
     # extract observations from likelihood terms
     likelihoods = values(inference_prob.likelihoods)
-    obs_mean = reduce(vcat, map(l -> vec(l.data), likelihoods))
+    obs_mean = observed_data_vector(likelihoods)
     obs_cov = obs_cov_func(likelihoods...)
     ensemble_size = size(initial_ens, 2)
     # construct initial state

@@ -224,3 +224,36 @@ end
 # Since this such a simple problem with well-specified noise characteristics, all four methods generally agree in the mean.
 # Notice, however, that only HMC is able to correctly estimate the noise scale. This reflects an important trade-off of
 # the ensemble Kalman methods.
+
+# ## Amortized (neural) inference
+#
+# Finally, we show how to solve the same problem with an amortized neural estimator from
+# [NeuralEstimators.jl](https://github.com/msainsburydale/NeuralEstimators.jl), wrapped in the
+# `NeuralEstimation` algorithm. This requires adding `NeuralEstimators` and a numerical backend
+# (`Flux` or `Lux`) to the environment, which are not part of the documentation build, so the
+# snippet below is shown for reference rather than executed:
+#
+# ```julia
+# using NeuralEstimators, Flux
+#
+# # Joint parameter count (α and σ) and observable dimension.
+# d = length(inference_prob.u0)
+# d_z = length(vec(noisy_obs.data))
+#
+# # A summary network and a flow-based posterior estimator.
+# summary_network = Chain(Dense(d_z => 32, relu), Dense(32 => 8))
+# est = PosteriorEstimator(d, summary_network; num_summaries=8)
+#
+# # Train on simulated (θ, Z) pairs and draw posterior samples for the observed data.
+# ne_sol = solve(
+#     inference_prob, NeuralEstimation(est; epochs=200);
+#     num_simulations=20_000, ensalg=EnsembleThreads(), rng=rng,
+# )
+# chain = ne_sol.result   # an MCMCChains.Chains of posterior draws, like the HMC result
+# ```
+#
+# The `result` is an `MCMCChains.Chains` object in constrained parameter space, so it can be
+# summarized and plotted exactly like `hmc_sol.result`. Because the estimator is amortized, the
+# trained network (retrieved with `neural_estimator(ne_sol)`) can be reused to infer parameters
+# for new observations without re-running inference, and its calibration can be checked on
+# held-out simulations with `SimulationBasedInference.assess(ne_sol)`.

@@ -38,7 +38,7 @@ using Pkg; Pkg.test("SimulationBasedInference")
 **Key Concept**: Given a simulator $\mathcal{M}$ that maps parameters $\theta$ to observations $y = \mathcal{M}(\theta) + \epsilon$, SBI methods estimate the posterior distribution $p(\theta \mid y)$ without requiring explicit likelihood functions or being constrained by computational cost.
 
 **Package Metadata**:
-- **Version**: 0.2.3
+- **Version**: 0.3.0
 - **Julia Compatibility**: ≥ 1.10
 - **License**: MIT
 - **Maintainer**: Brian Groenke
@@ -52,7 +52,7 @@ using Pkg; Pkg.test("SimulationBasedInference")
 
 ```
 ┌─────────────────────────────────────────┐
-│         Inference Algorithms            │  ← MCMC, Ensemble methods (EKS, ES-MDA)
+│         Inference Algorithms            │  ← MCMC, Ensemble (EKS, ES-MDA), Neural
 ├─────────────────────────────────────────┤
 │      SimulatorInferenceProblem          │  ← High-level inference problem interface
 ├─────────────────────────────────────────┤
@@ -77,6 +77,7 @@ using Pkg; Pkg.test("SimulationBasedInference")
 | Inference Problems | `src/inference_problem.jl` | `SimulatorInferenceProblem` | `getprior`, `LogDensityProblems.logdensity` |
 | Ensemble Methods | `src/ensembles/` | `EnsembleSolver`, `EKS`, `ESMDA` | `initialstate`, `ensemblestep!`, `hasconverged` |
 | MCMC Methods | `src/mcmc/` | `MCMC` | Extension-specific (DynamicHMC, Turing, etc.) |
+| Neural Estimation | `src/neural/` | `NeuralEstimation`, `NeuralPointEstimate` | `neural_estimator`, `assess` (methods in `ext/...NeuralEstimatorsExt/`) |
 
 ---
 
@@ -86,7 +87,7 @@ using Pkg; Pkg.test("SimulationBasedInference")
 
 | Symbol | File | Purpose | Subtypes |
 |--------|------|---------|----------|
-| `SimulatorInferenceAlgorithm` | `SimulationBasedInference.jl` | Base type for all inference algorithms | `EnsembleInferenceAlgorithm`, `MCMC` |
+| `SimulatorInferenceAlgorithm` | `SimulationBasedInference.jl` | Base type for all inference algorithms | `EnsembleInferenceAlgorithm`, `MCMC`, `NeuralEstimation` |
 | `Observable{outputType}` | `observables.jl` | Base type for observables | `SimulatorObservable` |
 | `AbstractSimulatorPrior` | `priors/priors.jl` | Base type for prior distributions | `NamedProductPrior` |
 | `AbstractLikelihood` | `likelihoods/likelihoods.jl` | Base type for likelihood functions | `SimulatorLikelihood`, `GaussianLikelihood` |
@@ -102,6 +103,8 @@ using Pkg; Pkg.test("SimulationBasedInference")
 | `SimulatorForwardProblem{simType,paramType,seedType,obsTypes,names}` | `forward_problem.jl` | simulator, parameters, observables, rng_seed | Forward simulation problem |
 | `SimulatorInferenceProblem{modelPriorType,uType,fwdProbType,fwdSolverType,priorType}` | `inference_problem.jl` | u0, forward_prob, prior, likelihoods | Full Bayesian inference problem |
 | `EnsembleSolver{algType,probType,ensalgType,stateType,argTypes,kwargTypes}` | `ensembles/ensemble_solver.jl` | sol, alg, ensalg, state, loglik | Generic ensemble solver |
+| `NeuralEstimation{estType,kwargType}` | `neural/neural_estimation.jl` | estimator, train_kwargs, state | Wrap a NeuralEstimators.jl estimator as an algorithm |
+| `NeuralPointEstimate{T,axesType}` | `neural/neural_estimation.jl` | estimates, probs, ax | Result of a point/interval/quantile estimator |
 
 ### Core Functions (Interface Methods)
 
@@ -174,6 +177,15 @@ LogDensityProblems.dimension(ldp::LogDensityProblem)  # Parameter dimension
 - **ES-MDA** (Ensemble Square Root with Multiple Data Assimilation): Iterative data assimilation
 - **PBS** (Particle Batch Sampler): Particle filtering approach
 - **EnIS** (Ensemble Importance Sampling): Importance-weighted ensembles
+
+#### Neural (Amortized) Estimation
+- **NeuralEstimation** (`neural/neural_estimation.jl`): Wraps a
+  [NeuralEstimators.jl](https://github.com/msainsburydale/NeuralEstimators.jl) estimator
+  (`PointEstimator`, `IntervalEstimator`, `QuantileEstimator`, `PosteriorEstimator`) as a
+  `SimulatorInferenceAlgorithm`. The `init`/`step!`/`solve!` methods live in the
+  `SimulationBasedInferenceNeuralEstimatorsExt` extension. Training runs in unconstrained
+  parameter space; `PosteriorEstimator` returns an `MCMCChains.Chains`, the others a
+  `NeuralPointEstimate`. Ratio estimators are not yet supported.
 
 ---
 
@@ -258,13 +270,16 @@ SimulationBasedInference.jl/
 │   ├── mcmc/
 │   │   ├── mcmc.jl                   # MCMC exports
 │   │   └── mcmc_base.jl              # MCMC base types
+│   ├── neural/
+│   │   └── neural_estimation.jl      # NeuralEstimation algorithm type + result types
 │   └── PySBI/                        # Python SBI integration (optional)
 │       └── PySBI.jl
 ├── ext/                              # Julia extension modules
 │   ├── SimulationBasedInferenceTuringExt/
 │   ├── SimulationBasedInferenceDynamicHMCExt/
 │   ├── SimulationBasedInferenceDiffEqBaseExt/
-│   └── SimulationBasedInferenceEmceeExt/
+│   ├── SimulationBasedInferenceEmceeExt/
+│   └── SimulationBasedInferenceNeuralEstimatorsExt/
 ├── EmulationBasedInference/          # Companion subpackage for emulator-based inference
 │   ├── src/                          # `Emulator`, `EmulatorData`, GP regressors, transforms
 │   └── ext/
@@ -307,6 +322,7 @@ end
 - `SimulationBasedInferenceDynamicHMCExt` - DynamicHMC support
 - `SimulationBasedInferenceDiffEqBaseExt` - DiffEq problem extensions
 - `SimulationBasedInferenceEmceeExt` - AffineInvariantMCMC (emcee) support
+- `SimulationBasedInferenceNeuralEstimatorsExt` - NeuralEstimators.jl (amortized/neural inference)
 
 Neural *emulators* (surrogate forward models) are not part of this package. Flux-backed
 `Emulator` support lives in the companion `EmulationBasedInference` subpackage, as its
@@ -460,6 +476,25 @@ sol = solve(solver)
 
 # Extract results
 final_ensemble = get_ensemble(sol.state)
+```
+
+#### Step 8 (Alternative): Solve with amortized Neural Posterior Estimation
+```julia
+# Requires NeuralEstimators + a backend (Flux or Lux) in the environment
+using NeuralEstimators, Flux
+
+# A summary network + a posterior estimator (d = length(inference_prob.u0))
+d = length(inference_prob.u0)
+summary_network = Chain(Dense(n_obs => 32, relu), Dense(32 => 8))
+est = PosteriorEstimator(d, summary_network; num_summaries=8)
+
+# Train on simulated pairs and draw posterior samples (a Chains object)
+sol = solve(inference_prob, NeuralEstimation(est; epochs=100); num_simulations=10_000, rng=rng)
+chain = sol.result
+
+# Reuse / assess the trained estimator
+est_trained = neural_estimator(sol)
+assessment = SimulationBasedInference.assess(sol; num_simulations=1000)  # not exported; qualify it
 ```
 
 ### Common Code Patterns
@@ -756,6 +791,7 @@ result = optimize(ζ -> -logprob(prior_dist, unconstrained_forward_map(prior_dis
 | `SimulationBasedInferenceTuringExt` | Turing 0.43 | Turing MCMC samplers |
 | `SimulationBasedInferenceDynamicHMCExt` | DynamicHMC 3.x | Dynamic HMC sampling |
 | `SimulationBasedInferenceEmceeExt` | AffineInvariantMCMC | emcee affine-invariant sampler |
+| `SimulationBasedInferenceNeuralEstimatorsExt` | NeuralEstimators 0.5 | Amortized neural inference (point/interval/quantile/posterior estimators) |
 | `SimulationBasedInferenceDiffEqBaseExt` | DiffEqBase 6.x | Differential equation problem extensions |
 | PySBI (via PythonCall) | pyABC, pyPESTO | Python SBI tools integration |
 
@@ -789,6 +825,7 @@ Set up inference problem | `SimulatorInferenceProblem` in `inference_problem.jl`
 Define likelihood | `GaussianLikelihood`, `SimulatorLikelihood` in `likelihoods/`
 Run MCMC | `MCMC()` container in `mcmc/mcmc_base.jl`
 Run ensemble method | `EnsembleSolver` in `ensembles/ensemble_solver.jl`
+Run neural (amortized) inference | `NeuralEstimation()` in `neural/neural_estimation.jl` (methods in `ext/...NeuralEstimatorsExt/`)
 Use EKS algorithm | `EKS()` in `ensembles/eks.jl`
 Use ES-MDA algorithm | `ESMDA()` in `ensembles/es-mda.jl`
 Check convergence | `hasconverged(alg, state)`
@@ -811,5 +848,5 @@ Evaluate log probability | `logprob(prior, x)`
 ---
 
 **Document Version**: 1.0  
-**Last Updated**: 2026-06-25  
-**Target Audience**: LLMs, developers, researchers using SimulationBasedInference.jl
+**Last Updated**: 2026-12-23  
+**Target Audience**: AI agents, developers, researchers using SimulationBasedInference.jl
